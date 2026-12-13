@@ -212,4 +212,31 @@ export class EventRepository {
     const result = this.db.prepare('DELETE FROM events WHERE id = ?').run(id);
     return Number(result.changes) > 0;
   }
+
+  decrementSeats(eventId: number, tickets: number): EventRecord | null {
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(
+        'UPDATE events SET seats_available = seats_available - ?, updated_at = ? WHERE id = ? AND seats_available >= ?'
+      )
+      .run(tickets, now, eventId, tickets);
+
+    if (Number(result.changes) === 0) {
+      return null;
+    }
+    return this.findById(eventId);
+  }
+
+  incrementSeats(eventId: number, seats: number): EventRecord {
+    const now = new Date().toISOString();
+    this.db
+      .prepare('UPDATE events SET seats_available = seats_available + ?, updated_at = ? WHERE id = ?')
+      .run(seats, now, eventId);
+
+    const updated = this.findById(eventId);
+    if (!updated) {
+      throw new Error('Failed to load event after seat increment');
+    }
+    return updated;
+  }
 }

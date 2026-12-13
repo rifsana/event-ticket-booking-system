@@ -27,10 +27,7 @@ export class BookingService {
     const tickets = parsePositiveInt(ticketsInput, 'Tickets');
 
     return runInTransaction(this.db, () => {
-      const event = this.eventRepository.findById(eventId);
-      if (!event) {
-        throw new NotFoundError(`Event with ID ${eventId} was not found`);
-      }
+      const event = this.requireEvent(eventId);
 
       if (new Date(event.dateTime).getTime() <= Date.now()) {
         throw new ValidationError('Cannot book tickets for a past or already started event');
@@ -44,14 +41,8 @@ export class BookingService {
         );
       }
 
-      const now = new Date().toISOString();
-      const seatUpdate = this.db
-        .prepare(
-          'UPDATE events SET seats_available = seats_available - ?, updated_at = ? WHERE id = ? AND seats_available >= ?'
-        )
-        .run(tickets, now, eventId, tickets);
-
-      if (Number(seatUpdate.changes) === 0) {
+      const updatedEvent = this.eventRepository.decrementSeats(eventId, tickets);
+      if (!updatedEvent) {
         throw new ValidationError('Not enough seats available');
       }
 
@@ -63,7 +54,6 @@ export class BookingService {
         totalPrice,
       });
 
-      const updatedEvent = this.eventRepository.findById(eventId)!;
       return {
         booking,
         seatsAvailable: updatedEvent.seatsAvailable,
@@ -75,17 +65,8 @@ export class BookingService {
     const seats = parsePositiveInt(seatsInput, 'Seats');
 
     return runInTransaction(this.db, () => {
-      const event = this.eventRepository.findById(eventId);
-      if (!event) {
-        throw new NotFoundError(`Event with ID ${eventId} was not found`);
-      }
-
-      const now = new Date().toISOString();
-      this.db
-        .prepare('UPDATE events SET seats_available = seats_available + ?, updated_at = ? WHERE id = ?')
-        .run(seats, now, eventId);
-
-      return this.eventRepository.findById(eventId)!;
+      this.requireEvent(eventId);
+      return this.eventRepository.incrementSeats(eventId, seats);
     });
   }
 
@@ -108,26 +89,26 @@ export class BookingService {
         throw new ValidationError('This booking is already cancelled');
       }
 
-      const event = this.eventRepository.findById(booking.eventId);
-      if (!event) {
-        throw new NotFoundError('Associated event was not found');
-      }
-
+      const event = this.requireEvent(booking.eventId);
       if (new Date(event.dateTime).getTime() <= Date.now()) {
         throw new ValidationError('Cannot cancel a booking after the event has started');
       }
 
       const cancelledBooking = this.bookingRepository.markCancelled(bookingId);
-      const now = new Date().toISOString();
-      this.db
-        .prepare('UPDATE events SET seats_available = seats_available + ?, updated_at = ? WHERE id = ?')
-        .run(booking.tickets, now, booking.eventId);
+      const updatedEvent = this.eventRepository.incrementSeats(booking.eventId, booking.tickets);
 
-      const updatedEvent = this.eventRepository.findById(booking.eventId)!;
       return {
         booking: cancelledBooking,
         seatsAvailable: updatedEvent.seatsAvailable,
       };
     });
+  }
+
+  private requireEvent(eventId: number): EventRecord {
+    const event = this.eventRepository.findById(eventId);
+    if (!event) {
+      throw new NotFoundError(`Event with ID ${eventId} was not found`);
+    }
+    return event;
   }
 }

@@ -13,6 +13,25 @@ import {
   requireNonEmptyString,
 } from '../utils/validators.js';
 
+function parseOptionalStringFilter(value: unknown, lowercase = false): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return lowercase ? trimmed.toLowerCase() : trimmed;
+}
+
+function parseOptionalPriceFilter(value: unknown, label: string): number | undefined {
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new ValidationError(`${label} must be a non-negative number`);
+  }
+  return parsed;
+}
+
 export class EventService {
   constructor(private readonly eventRepository: EventRepository) {}
 
@@ -28,11 +47,7 @@ export class EventService {
       description: typeof input.description === 'string' ? input.description.trim() : '',
     };
 
-    const existing = this.eventRepository.findByEventCode(data.eventCode);
-    if (existing) {
-      throw new ConflictError(`An event with event code "${data.eventCode}" already exists`);
-    }
-
+    this.ensureUniqueEventCode(data.eventCode);
     return this.eventRepository.create(data);
   }
 
@@ -44,40 +59,21 @@ export class EventService {
     const filters: EventSearchFilters = {
       nowIso: new Date().toISOString(),
       includePast: query.includePast === 'true',
+      q: parseOptionalStringFilter(query.q),
+      name: parseOptionalStringFilter(query.name),
+      venue: parseOptionalStringFilter(query.venue),
+      category: parseOptionalStringFilter(query.category, true),
+      startDate:
+        typeof query.startDate === 'string' && query.startDate.trim()
+          ? parseValidIsoDate(query.startDate, 'Start date')
+          : undefined,
+      endDate:
+        typeof query.endDate === 'string' && query.endDate.trim()
+          ? parseValidIsoDate(query.endDate, 'End date')
+          : undefined,
+      minPrice: parseOptionalPriceFilter(query.minPrice, 'Minimum price'),
+      maxPrice: parseOptionalPriceFilter(query.maxPrice, 'Maximum price'),
     };
-
-    if (typeof query.q === 'string' && query.q.trim()) {
-      filters.q = query.q.trim();
-    }
-    if (typeof query.name === 'string' && query.name.trim()) {
-      filters.name = query.name.trim();
-    }
-    if (typeof query.venue === 'string' && query.venue.trim()) {
-      filters.venue = query.venue.trim();
-    }
-    if (typeof query.category === 'string' && query.category.trim()) {
-      filters.category = query.category.trim().toLowerCase();
-    }
-    if (typeof query.startDate === 'string' && query.startDate.trim()) {
-      filters.startDate = parseValidIsoDate(query.startDate, 'Start date');
-    }
-    if (typeof query.endDate === 'string' && query.endDate.trim()) {
-      filters.endDate = parseValidIsoDate(query.endDate, 'End date');
-    }
-    if (query.minPrice !== undefined && query.minPrice !== '') {
-      const min = Number(query.minPrice);
-      if (!Number.isFinite(min) || min < 0) {
-        throw new ValidationError('Minimum price must be a non-negative number');
-      }
-      filters.minPrice = min;
-    }
-    if (query.maxPrice !== undefined && query.maxPrice !== '') {
-      const max = Number(query.maxPrice);
-      if (!Number.isFinite(max) || max < 0) {
-        throw new ValidationError('Maximum price must be a non-negative number');
-      }
-      filters.maxPrice = max;
-    }
 
     return this.eventRepository.search(filters);
   }
@@ -88,13 +84,29 @@ export class EventService {
       throw new NotFoundError(`Event with ID ${id} was not found`);
     }
 
+    const changes = this.buildUpdateChanges(id, input);
+    return this.eventRepository.update(id, existing, changes);
+  }
+
+  deleteEvent(id: number): void {
+    const deleted = this.eventRepository.delete(id);
+    if (!deleted) {
+      throw new NotFoundError(`Event with ID ${id} was not found`);
+    }
+  }
+
+  private ensureUniqueEventCode(eventCode: string, excludeEventId?: number): void {
+    const owner = this.eventRepository.findByEventCode(eventCode);
+    if (owner && owner.id !== excludeEventId) {
+      throw new ConflictError(`An event with event code "${eventCode}" already exists`);
+    }
+  }
+
+  private buildUpdateChanges(id: number, input: Record<string, unknown>): UpdateEventData {
     const changes: UpdateEventData = {};
     if (input.eventCode !== undefined) {
       changes.eventCode = requireNonEmptyString(input.eventCode, 'Event code');
-      const codeOwner = this.eventRepository.findByEventCode(changes.eventCode);
-      if (codeOwner && codeOwner.id !== id) {
-        throw new ConflictError(`An event with event code "${changes.eventCode}" already exists`);
-      }
+      this.ensureUniqueEventCode(changes.eventCode, id);
     }
     if (input.name !== undefined) {
       changes.name = requireNonEmptyString(input.name, 'Event name');
@@ -120,14 +132,6 @@ export class EventService {
       }
       changes.description = input.description.trim();
     }
-
-    return this.eventRepository.update(id, existing, changes);
-  }
-
-  deleteEvent(id: number): void {
-    const deleted = this.eventRepository.delete(id);
-    if (!deleted) {
-      throw new NotFoundError(`Event with ID ${id} was not found`);
-    }
+    return changes;
   }
 }

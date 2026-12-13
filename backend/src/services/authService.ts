@@ -3,8 +3,8 @@ import jwt from 'jsonwebtoken';
 import { ConflictError, UnauthorizedError, ValidationError } from '../errors/AppError.js';
 import { toPublicUser, UserRepository } from '../repositories/userRepository.js';
 import type { JwtPayload, PublicUser, UserRole } from '../types/index.js';
+import { requireNonEmptyString, requireValidEmail } from '../utils/validators.js';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 6;
 
 export interface AuthResponse {
@@ -28,16 +28,10 @@ export class AuthService {
     password?: unknown;
     adminSecret?: unknown;
   }): Promise<AuthResponse> {
-    const name = typeof input.name === 'string' ? input.name.trim() : '';
-    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    const name = requireNonEmptyString(input.name, 'Name');
+    const email = requireValidEmail(input.email);
     const password = typeof input.password === 'string' ? input.password : '';
 
-    if (!name) {
-      throw new ValidationError('Name is required');
-    }
-    if (!email || !EMAIL_REGEX.test(email)) {
-      throw new ValidationError('A valid email address is required');
-    }
     if (password.length < MIN_PASSWORD_LENGTH) {
       throw new ValidationError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
     }
@@ -59,10 +53,10 @@ export class AuthService {
   }
 
   async login(input: { email?: unknown; password?: unknown }): Promise<AuthResponse> {
-    const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+    const email = requireNonEmptyString(input.email, 'Email').toLowerCase();
     const password = typeof input.password === 'string' ? input.password : '';
 
-    if (!email || !password) {
+    if (!password) {
       throw new ValidationError('Email and password are required');
     }
 

@@ -2,11 +2,14 @@ import express, { Express } from 'express';
 import cors from 'cors';
 import { createDatabase } from './db/database.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { BookingRepository } from './repositories/bookingRepository.js';
 import { EventRepository } from './repositories/eventRepository.js';
 import { UserRepository } from './repositories/userRepository.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createBookingRouter } from './routes/bookingRoutes.js';
 import { createEventRouter } from './routes/eventRoutes.js';
 import { AuthService } from './services/authService.js';
+import { BookingService } from './services/bookingService.js';
 import { EventService } from './services/eventService.js';
 
 export interface AppOptions {
@@ -21,9 +24,11 @@ export function createApp(options: AppOptions = {}): Express {
 
   const userRepository = new UserRepository(db);
   const eventRepository = new EventRepository(db);
+  const bookingRepository = new BookingRepository(db);
 
   const authService = new AuthService(userRepository, options.jwtSecret);
   const eventService = new EventService(eventRepository);
+  const bookingService = new BookingService(db, eventRepository, bookingRepository);
 
   app.locals.db = db;
   app.locals.closeDb = () => {
@@ -40,7 +45,8 @@ export function createApp(options: AppOptions = {}): Express {
   });
 
   app.use('/api/auth', createAuthRouter(authService));
-  app.use('/api/events', createEventRouter(eventService, authService));
+  app.use('/api/events', createEventRouter(eventService, bookingService, authService));
+  app.use('/api/bookings', createBookingRouter(bookingService, authService));
 
   app.use(errorHandler);
 

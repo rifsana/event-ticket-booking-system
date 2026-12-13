@@ -5,10 +5,15 @@ import {
   type AuthenticatedRequest,
 } from '../middleware/authMiddleware.js';
 import type { AuthService } from '../services/authService.js';
+import type { BookingService } from '../services/bookingService.js';
 import type { EventService } from '../services/eventService.js';
 import { parseRouteId } from '../utils/validators.js';
 
-export function createEventRouter(eventService: EventService, authService: AuthService): Router {
+export function createEventRouter(
+  eventService: EventService,
+  bookingService: BookingService,
+  authService: AuthService
+): Router {
   const router = Router();
   const authenticate = createAuthenticateMiddleware(authService);
 
@@ -66,6 +71,30 @@ export function createEventRouter(eventService: EventService, authService: AuthS
       next(err);
     }
   });
+
+  router.post('/:id/book', (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    try {
+      const eventId = parseRouteId(req.params.id, 'event');
+      const result = bookingService.bookTickets(req.user!.userId, eventId, req.body?.tickets);
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/:id/add-seats',
+    requireAdmin,
+    (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const eventId = parseRouteId(req.params.id, 'event');
+        const event = bookingService.addSeats(eventId, req.body?.seats);
+        res.status(200).json({ event });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   return router;
 }

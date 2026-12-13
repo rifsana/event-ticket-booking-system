@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import type { EventItem } from '../types';
+import { formatCurrency } from '../utils/formatters';
 
 interface BookingModalProps {
   event: EventItem;
@@ -97,7 +98,7 @@ export function BookingModal({ event, onClose, onConfirm }: BookingModalProps) {
               </div>
             </div>
             <div className="text-2xl font-extrabold font-mono text-white">
-              ${totalPrice.toFixed(2)}
+              {formatCurrency(totalPrice)}
             </div>
           </div>
 

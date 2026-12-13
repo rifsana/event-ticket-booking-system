@@ -1,5 +1,6 @@
 import { Calendar, MapPin, Ticket, XCircle } from 'lucide-react';
 import type { BookingItem } from '../types';
+import { formatCurrency, formatEventDateTime } from '../utils/formatters';
 
 interface MyBookingsViewProps {
   bookings: BookingItem[];
@@ -63,7 +64,7 @@ export function MyBookingsView({ bookings, loading, onCancelBooking }: MyBooking
                   <div className="mt-3 space-y-1.5 text-sm text-slate-300">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-indigo-400" />
-                      <span>{new Date(booking.dateTime).toLocaleString()}</span>
+                      <span>{formatEventDateTime(booking.dateTime)}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-indigo-400" />
@@ -79,7 +80,7 @@ export function MyBookingsView({ bookings, loading, onCancelBooking }: MyBooking
                       {new Date(booking.bookedAt).toLocaleDateString()}
                     </div>
                     <div className="text-lg font-extrabold font-mono text-white">
-                      ${booking.totalPrice.toFixed(2)}
+                      {formatCurrency(booking.totalPrice)}
                     </div>
                   </div>
 

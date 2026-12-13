@@ -1,5 +1,6 @@
 import { Calendar, MapPin, Pencil, PlusCircle, Ticket, Trash2, Users } from 'lucide-react';
 import type { EventItem } from '../types';
+import { formatCurrency, formatEventDateTime } from '../utils/formatters';
 
 const CATEGORY_STYLES: Record<string, string> = {
   concert: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
@@ -33,14 +34,7 @@ export function EventCard({
     CATEGORY_STYLES[event.category.toLowerCase()] ||
     'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
 
-  const formattedDate = new Date(event.dateTime).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const formattedDate = formatEventDateTime(event.dateTime);
 
   return (
     <article className="group flex flex-col justify-between rounded-3xl bg-slate-900/80 border border-slate-800 hover:border-indigo-500/40 p-6 transition shadow-lg shadow-black/20">
@@ -95,7 +89,7 @@ export function EventCard({
               Ticket Price
             </div>
             <div className="text-2xl font-extrabold font-mono text-white">
-              ${event.ticketPrice.toFixed(2)}
+              {formatCurrency(event.ticketPrice)}
             </div>
           </div>
 

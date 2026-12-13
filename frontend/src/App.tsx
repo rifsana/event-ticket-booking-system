@@ -4,6 +4,7 @@ import { AddSeatsModal } from './components/AddSeatsModal';
 import { AdminEventModal } from './components/AdminEventModal';
 import { AuthView } from './components/AuthView';
 import { BookingModal } from './components/BookingModal';
+import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 import { EventCard } from './components/EventCard';
 import { EventFilters } from './components/EventFilters';
 import { MyBookingsView } from './components/MyBookingsView';
@@ -48,6 +49,7 @@ export function App() {
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [addSeatsEvent, setAddSeatsEvent] = useState<EventItem | null>(null);
+  const [deletingEvent, setDeletingEvent] = useState<EventItem | null>(null);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -274,7 +276,7 @@ export function App() {
                     isAdmin={isAdmin}
                     onBook={setBookingEvent}
                     onEdit={setEditingEvent}
-                    onDelete={(evt) => void handleDeleteEvent(evt)}
+                    onDelete={setDeletingEvent}
                     onAddSeats={setAddSeatsEvent}
                   />
                 ))}
@@ -314,6 +316,14 @@ export function App() {
           event={addSeatsEvent}
           onClose={() => setAddSeatsEvent(null)}
           onConfirm={handleAddSeats}
+        />
+      )}
+
+      {deletingEvent && (
+        <ConfirmDeleteModal
+          event={deletingEvent}
+          onClose={() => setDeletingEvent(null)}
+          onConfirm={handleDeleteEvent}
         />
       )}
     </div>

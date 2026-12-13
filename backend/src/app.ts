@@ -2,9 +2,12 @@ import express, { Express } from 'express';
 import cors from 'cors';
 import { createDatabase } from './db/database.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { EventRepository } from './repositories/eventRepository.js';
 import { UserRepository } from './repositories/userRepository.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createEventRouter } from './routes/eventRoutes.js';
 import { AuthService } from './services/authService.js';
+import { EventService } from './services/eventService.js';
 
 export interface AppOptions {
   dbPath?: string;
@@ -17,7 +20,10 @@ export function createApp(options: AppOptions = {}): Express {
   const db = createDatabase(dbPath);
 
   const userRepository = new UserRepository(db);
+  const eventRepository = new EventRepository(db);
+
   const authService = new AuthService(userRepository, options.jwtSecret);
+  const eventService = new EventService(eventRepository);
 
   app.locals.db = db;
   app.locals.closeDb = () => {
@@ -34,6 +40,7 @@ export function createApp(options: AppOptions = {}): Express {
   });
 
   app.use('/api/auth', createAuthRouter(authService));
+  app.use('/api/events', createEventRouter(eventService, authService));
 
   app.use(errorHandler);
 

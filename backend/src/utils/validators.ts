@@ -47,9 +47,10 @@ export function parseValidIsoDate(value: unknown, fieldLabel: string): string {
   return date.toISOString();
 }
 
-export function parseRouteId(rawId: string | undefined, resourceLabel = 'Resource'): number {
-  const parsed = Number(rawId);
-  if (!rawId || !Number.isInteger(parsed) || parsed < 1) {
+export function parseRouteId(rawId: unknown, resourceLabel = 'Resource'): number {
+  const value = typeof rawId === 'string' ? rawId : '';
+  const parsed = Number(value);
+  if (!value || !Number.isInteger(parsed) || parsed < 1) {
     throw new ValidationError(`Invalid ${resourceLabel} ID`);
   }
   return parsed;

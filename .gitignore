@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Environment variables
+.env
+.env.local
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
+backend/data/
+
+# Git bundles
+*.bundle
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

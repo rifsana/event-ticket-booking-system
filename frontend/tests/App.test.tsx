@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../src/App';
+import type { BookingItem } from '../src/types';
 
 function futureIso(days: number): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -34,6 +35,11 @@ describe('EventFlow SPA', () => {
           user: { id: 2, name: 'Alex Rivera', email: 'alex@eventflow.com', role: 'user' },
         });
       }
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({
+          user: { id: 2, name: 'Alex Rivera', email: 'alex@eventflow.com', role: 'user' },
+        });
+      }
       if (url.endsWith('/api/events')) {
         return jsonResponse({
           events: [
@@ -58,7 +64,6 @@ describe('EventFlow SPA', () => {
 
     expect(screen.getByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
 
-    // Switch to Register tab and back
     await user.click(screen.getByRole('button', { name: /create account/i }));
     expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
@@ -144,23 +149,89 @@ describe('EventFlow SPA', () => {
       expect(screen.getByText('Aurora Symphony')).toBeInTheDocument();
     });
 
-    const bookButtons = screen.getAllByRole('button', { name: /book|sold out|ended/i });
-    expect(bookButtons[0]).toBeEnabled();
-    expect(bookButtons[1]).toBeDisabled();
-    expect(bookButtons[2]).toBeDisabled();
+    const bookBtn = screen.getByRole('button', { name: /^book$/i });
+    const soldOutBtn = screen.getByRole('button', { name: /sold out/i });
+    const endedBtn = screen.getByRole('button', { name: /event ended/i });
 
-    // Open booking modal for Aurora Symphony and book 2 tickets
-    await user.click(bookButtons[0]);
+    expect(bookBtn).toBeEnabled();
+    expect(soldOutBtn).toBeDisabled();
+    expect(endedBtn).toBeDisabled();
+
+    await user.click(bookBtn);
     const ticketInput = screen.getByLabelText(/number of tickets/i);
     await user.clear(ticketInput);
     await user.type(ticketInput, '2');
-    expect(screen.getByText(/\$100\.00/)).toBeInTheDocument();
+    expect(screen.getByText('$100.00')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm booking/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/8 seats left/i)).toBeInTheDocument();
     });
+  });
+
+  it('filters events using search criteria', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('eventflow_token', 'jwt-user');
+    localStorage.setItem(
+      'eventflow_user',
+      JSON.stringify({ id: 2, name: 'Alex', email: 'alex@eventflow.com', role: 'user' })
+    );
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/auth/me')) {
+        return jsonResponse({ user: { id: 2, name: 'Alex', email: 'alex@eventflow.com', role: 'user' } });
+      }
+      if (url.includes('/api/events/search')) {
+        return jsonResponse({
+          events: [
+            {
+              id: 2,
+              eventCode: 'TECH-01',
+              name: 'Systems Summit',
+              venue: 'Convention Center',
+              category: 'conference',
+              dateTime: futureIso(10),
+              ticketPrice: 199,
+              seatsAvailable: 50,
+              description: 'Tech conference',
+            },
+          ],
+        });
+      }
+      return jsonResponse({
+        events: [
+          {
+            id: 1,
+            eventCode: 'CON-01',
+            name: 'Aurora Symphony',
+            venue: 'Grand Hall',
+            category: 'concert',
+            dateTime: futureIso(5),
+            ticketPrice: 80,
+            seatsAvailable: 25,
+            description: 'Live concert',
+          },
+        ],
+      });
+    });
+
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText('Aurora Symphony')).toBeInTheDocument();
+    });
+
+    await user.type(screen.getByLabelText(/event name/i), 'Systems');
+    await user.click(screen.getByRole('button', { name: /apply filters/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Systems Summit')).toBeInTheDocument();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/api/events/search?name=Systems'),
+      expect.anything()
+    );
   });
 
   it('shows My Bookings page and allows cancelling an upcoming confirmed booking', async () => {
@@ -171,7 +242,7 @@ describe('EventFlow SPA', () => {
       JSON.stringify({ id: 2, name: 'Alex', email: 'alex@eventflow.com', role: 'user' })
     );
 
-    let bookings = [
+    let bookings: BookingItem[] = [
       {
         id: 10,
         userId: 2,
@@ -224,7 +295,7 @@ describe('EventFlow SPA', () => {
     await user.click(cancelBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/cancelled/i)).toBeInTheDocument();
+      expect(screen.getByText(/^cancelled$/i)).toBeInTheDocument();
     });
   });
 

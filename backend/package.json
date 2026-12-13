@@ -1,6 +1,7 @@
 {
   "name": "event-ticket-booking-backend",
   "version": "1.0.0",
+  "type": "module",
   "description": "RESTful API for Event Ticket Booking System built with TDD",
   "main": "dist/server.js",
   "scripts": {
